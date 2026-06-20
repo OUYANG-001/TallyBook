@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 我们把拍照图片写到 app 的 cacheDir，然后用 FileProvider 暴露给系统相机 -->
+    <cache-path name="images" path="." />
+</paths>
+

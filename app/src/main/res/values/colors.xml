@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="budget_ring_track">#E0E0E0</color>
+    <color name="budget_ring_progress">#397C6D</color>
+    <color name="budget_card_bg">#FFFFFFFF</color>
+
+    <!-- 收入按钮颜色（主题青绿色） -->
+    <color name="income_button_pressed">#397C6D</color>
+    <color name="income_button_checked">#46DCCA</color>
+
+    <!-- 支出按钮颜色（主题青绿色） -->
+    <color name="expense_button_pressed">#2F6B5E</color>
+    <color name="expense_button_checked">#46DCCA</color>
+
+    <!-- 选中分类背景颜色 -->
+    <color name="selected_category_bg">#E8F7F4</color>
+
+    <!-- 分隔线颜色 -->
+    <color name="divider_color">#F0F0F0</color>
+
+    <!-- Element Plus 风格配色 -->
+    <color name="el_text_primary">#303133</color>
+    <color name="el_text_regular">#606266</color>
+    <color name="el_text_secondary">#909399</color>
+    <color name="el_text_placeholder">#A8ABB2</color>
+    <color name="el_border">#DCDFE6</color>
+    <color name="el_border_light">#EBEEF5</color>
+    <color name="el_fill_light">#F5F7FA</color>
+    <color name="el_primary">#409EFF</color>
+    <color name="el_primary_dark">#337ECC</color>
+    <color name="el_primary_light">#ECF5FF</color>
+    <color name="el_warning">#E6A23C</color>
+    <color name="el_warning_light">#FDF6EC</color>
+    <color name="el_success">#67C23A</color>
+    <color name="el_success_light">#F0F9EB</color>
+    <color name="el_danger">#F56C6C</color>
+    <color name="el_dialog_overlay">#66000000</color>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/navigation_home"
+        android:icon="@drawable/ic_nav_home"
+        android:title="首页"
+        />
+    <item
+        android:id="@+id/navigation_bill"
+        android:icon="@drawable/ic_nav_bill"
+        android:title="账单"
+        />
+    <item
+        android:id="@+id/navigation_add"
+        android:icon="@drawable/ic_nav_add"
+        android:title="记账"
+        />
+
+    <item
+        android:id="@+id/navigation_profile"
+        android:icon="@drawable/ic_nav_mine"
+        android:title="我的"
+        />
+</menu>
