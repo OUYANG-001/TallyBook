@@ -1,16 +1,16 @@
 package com.example.tallybook.presentation.main.home
 
-import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.abs
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -29,6 +29,7 @@ import com.example.tallybook.data.repository.ExpenseRecordRepository
 import com.example.tallybook.presentation.feature.budget.BudgetRingView
 import com.example.tallybook.presentation.main.MainActivity
 import com.example.tallybook.utils.AuthPrefs
+import com.example.tallybook.utils.ElementPlusDialog
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -98,15 +99,25 @@ class HomeFragment : Fragment() {
         billAdapter = BillAdapter(
             groupedBills = emptyMap(),
             categoryMap = emptyMap(),
-            onEditBill = { showEditBillDialog(it) },
+            onEditBill = { bill, category -> showEditBillDialog(bill, category) },
             onDeleteBill = { viewModel.deleteBill(it) }
         )
         billRecyclerView.adapter = billAdapter
-        billRecyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+        billRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState != RecyclerView.SCROLL_STATE_IDLE) {
                     billAdapter?.collapseExpanded()
                 }
+            }
+        })
+        billRecyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                if (e.actionMasked != MotionEvent.ACTION_DOWN) return false
+                val adapter = billAdapter ?: return false
+                if (!adapter.hasExpandedItem()) return false
+                // 点在已展开的「修改/删除」区域时不收起，让按钮正常响应点击
+                if (adapter.isTouchOnExpandedActionArea(e.rawX, e.rawY)) return false
+                adapter.collapseExpanded()
                 return false
             }
         })
@@ -116,11 +127,6 @@ class HomeFragment : Fragment() {
         view.findViewById<ImageView>(R.id.prevMonth).setOnClickListener { viewModel.onPrevMonth() }
         view.findViewById<ImageView>(R.id.nextMonth).setOnClickListener { viewModel.onNextMonth() }
         view.findViewById<ImageView>(R.id.calendarIcon).setOnClickListener { showDatePicker() }
-        view.findViewById<View>(R.id.btnCloudSync).setOnClickListener {
-            (activity as? MainActivity)?.requestCloudSyncNow {
-                viewModel.refreshStatistics()
-            }
-        }
     }
 
     private fun showDatePicker() {
@@ -161,30 +167,25 @@ class HomeFragment : Fragment() {
         billAdapter?.updateData(state.groupedBills, state.categoryMap)
     }
 
-    private fun showEditBillDialog(bill: ExpenseRecord) {
-        val dialogView = LayoutInflater.from(requireContext())
-            .inflate(R.layout.dialog_edit_bill, null, false)
-        val inputAmount = dialogView.findViewById<EditText>(R.id.etEditAmount)
-        val noteInput = dialogView.findViewById<EditText>(R.id.etEditNote)
-        inputAmount.setText(String.format(Locale.getDefault(), "%.2f", bill.amountFen / 100.0))
-        noteInput.setText(bill.note)
-
-        AlertDialog.Builder(requireContext())
-            .setTitle("修改账单")
-            .setView(dialogView)
-            .setPositiveButton("保存") { _, _ ->
-                val amountYuan = inputAmount.text?.toString()?.toDoubleOrNull() ?: 0.0
-                val note = noteInput.text?.toString().orEmpty()
-                viewModel.updateBill(bill, amountYuan, note)
-            }
-            .setNegativeButton("取消", null)
-            .show()
+    private fun showEditBillDialog(bill: ExpenseRecord, category: Category?) {
+        val recordTypeLabel = if (category?.type == 0) "收入" else "支出"
+        ElementPlusDialog.showEditBill(
+            context = requireContext(),
+            ui = ElementPlusDialog.EditBillUi(
+                recordTypeLabel = recordTypeLabel,
+                categoryName = category?.name ?: "未知分类",
+                amountText = String.format(Locale.getDefault(), "%.2f", bill.amountFen / 100.0),
+                note = bill.note
+            )
+        ) { amountYuan, note ->
+            viewModel.updateBill(bill, amountYuan, note)
+        }
     }
 
     private class BillAdapter(
         private var groupedBills: Map<Long, List<ExpenseRecord>>,
         private var categoryMap: Map<Int, Category>,
-        private val onEditBill: (ExpenseRecord) -> Unit,
+        private val onEditBill: (ExpenseRecord, Category?) -> Unit,
         private val onDeleteBill: (ExpenseRecord) -> Unit
     ) : RecyclerView.Adapter<BillAdapter.DayViewHolder>() {
 
@@ -208,6 +209,20 @@ class HomeFragment : Fragment() {
             }
             expandedHolder = null
             expandedBillView = null
+        }
+
+        fun hasExpandedItem(): Boolean = expandedBillView != null
+
+        /** 判断触摸点是否落在已展开条目的操作按钮区域。 */
+        fun isTouchOnExpandedActionArea(rawX: Float, rawY: Float): Boolean {
+            val expanded = expandedBillView ?: return false
+            val actionContainer = expanded.findViewById<View>(R.id.actionContainer) ?: return false
+            val location = IntArray(2)
+            actionContainer.getLocationOnScreen(location)
+            val localX = rawX - location[0]
+            val localY = rawY - location[1]
+            return localX in 0f..actionContainer.width.toFloat() &&
+                localY in 0f..actionContainer.height.toFloat()
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DayViewHolder {
@@ -253,29 +268,56 @@ class HomeFragment : Fragment() {
 
                 val actionWidth = 96f * billItemView.resources.displayMetrics.density
                 btnEdit.setOnClickListener {
+                    onEditBill(bill, category)
                     collapseExpanded()
-                    onEditBill(bill)
                 }
                 btnDelete.setOnClickListener {
-                    collapseExpanded()
                     onDeleteBill(bill)
+                    collapseExpanded()
                 }
 
-                contentContainer.setOnTouchListener { _, event ->
+                var downRawX = 0f
+                var downRawY = 0f
+                var startTranslationX = 0f
+                var draggingHorizontal = false
+                val touchSlop = ViewConfiguration.get(billItemView.context).scaledTouchSlop
+
+                contentContainer.setOnTouchListener { v, event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             if (expandedBillView != null && expandedBillView != billItemView) {
                                 collapseExpanded()
                             }
+                            downRawX = event.rawX
+                            downRawY = event.rawY
+                            startTranslationX = contentContainer.translationX
+                            draggingHorizontal = startTranslationX < 0f
+                            if (draggingHorizontal) {
+                                setDisallowParentIntercept(v, true)
+                            }
                             true
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            val tx = event.rawX - event.x - contentContainer.left
-                            val clamped = tx.coerceIn(-actionWidth, 0f)
-                            contentContainer.translationX = clamped
+                            val dx = event.rawX - downRawX
+                            val dy = event.rawY - downRawY
+                            if (!draggingHorizontal) {
+                                when {
+                                    abs(dx) > touchSlop && abs(dx) > abs(dy) -> {
+                                        draggingHorizontal = true
+                                        setDisallowParentIntercept(v, true)
+                                    }
+                                    abs(dy) > touchSlop -> {
+                                        return@setOnTouchListener false
+                                    }
+                                    else -> return@setOnTouchListener true
+                                }
+                            }
+                            contentContainer.translationX =
+                                (startTranslationX + dx).coerceIn(-actionWidth, 0f)
                             true
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            setDisallowParentIntercept(v, false)
                             val open = contentContainer.translationX < -actionWidth / 2f
                             contentContainer.translationX = if (open) -actionWidth else 0f
                             if (open) {
@@ -293,5 +335,14 @@ class HomeFragment : Fragment() {
                 return billItemView
             }
         }
+    }
+}
+
+/** 横向侧滑时禁止 RecyclerView / ViewPager2 抢触摸事件。 */
+private fun setDisallowParentIntercept(view: View, disallow: Boolean) {
+    var parent = view.parent
+    while (parent != null) {
+        parent.requestDisallowInterceptTouchEvent(disallow)
+        parent = parent.parent
     }
 }

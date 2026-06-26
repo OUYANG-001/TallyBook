@@ -167,4 +167,29 @@ object TallyBookMigrations {
             )
         }
     }
+
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                ALTER TABLE `auto_book_rules` ADD COLUMN `triggerHour` INTEGER NOT NULL DEFAULT 8
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                ALTER TABLE `auto_book_rules` ADD COLUMN `triggerMinute` INTEGER NOT NULL DEFAULT 0
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                ALTER TABLE `auto_book_rules` ADD COLUMN `dayOfWeek` INTEGER NOT NULL DEFAULT 1
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                ALTER TABLE `auto_book_rules` ADD COLUMN `dayOfMonth` INTEGER NOT NULL DEFAULT 1
+                """.trimIndent()
+            )
+        }
+    }
 }

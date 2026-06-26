@@ -4,11 +4,14 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.tallybook.utils.AbnormalExpensePrefs
+import com.example.tallybook.utils.TodayDashboardController
+import com.example.tallybook.utils.TodayDashboardPrefs
 
 data class MoreSettingsUiState(
     val abnormalAlertEnabled: Boolean = false,
     val robustMedianMadEnabled: Boolean = false,
-    val budgetThresholdPercentText: String = "10"
+    val budgetThresholdPercentText: String = "10",
+    val todayDashboardEnabled: Boolean = false
 )
 
 class MoreSettingsViewModel(
@@ -24,7 +27,8 @@ class MoreSettingsViewModel(
             } else {
                 false
             },
-            budgetThresholdPercentText = AbnormalExpensePrefs.getBudgetThresholdPercent(appContext).toString()
+            budgetThresholdPercentText = AbnormalExpensePrefs.getBudgetThresholdPercent(appContext).toString(),
+            todayDashboardEnabled = TodayDashboardPrefs.isEnabled(appContext)
         )
     }
 
@@ -44,6 +48,11 @@ class MoreSettingsViewModel(
         if (trimmed.isBlank()) return null
         val parsed = trimmed.toIntOrNull() ?: return null
         AbnormalExpensePrefs.setBudgetThresholdPercent(appContext, parsed)
+        return loadState()
+    }
+
+    fun setTodayDashboardEnabled(enabled: Boolean): MoreSettingsUiState {
+        TodayDashboardController.setEnabled(appContext, enabled)
         return loadState()
     }
 }

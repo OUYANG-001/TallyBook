@@ -22,7 +22,6 @@ data class AutoBookUiState(
 )
 
 sealed class AutoBookUiEffect {
-    data class Toast(val message: String, val longDuration: Boolean = false) : AutoBookUiEffect()
     data object RequestTestNotification : AutoBookUiEffect()
 }
 
@@ -47,12 +46,7 @@ class AutoBookViewModel(
     }
 
     fun onTestNotificationClicked() {
-        if (!_uiState.value.enabled) {
-            viewModelScope.launch {
-                _effects.emit(AutoBookUiEffect.Toast("请先开启“启用自动记账”开关"))
-            }
-            return
-        }
+        if (!_uiState.value.enabled) return
         viewModelScope.launch {
             _effects.emit(AutoBookUiEffect.RequestTestNotification)
         }
@@ -60,13 +54,7 @@ class AutoBookViewModel(
 
     fun onTestNotificationSent(simulationText: String = DEFAULT_TEST_TEXT) {
         viewModelScope.launch {
-            val ok = simulateAutoBookInsert(simulationText)
-            val message = if (ok) {
-                "测试通知已发送，并已模拟自动入账成功"
-            } else {
-                "测试通知已发送，但模拟入账失败（请检查“其他”分类）"
-            }
-            _effects.emit(AutoBookUiEffect.Toast(message, longDuration = true))
+            simulateAutoBookInsert(simulationText)
         }
     }
 

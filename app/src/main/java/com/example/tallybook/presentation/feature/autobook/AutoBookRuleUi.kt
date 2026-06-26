@@ -11,6 +11,7 @@ data class AutoBookRuleUi(
     val id: Long,
     val typeText: String,
     val periodText: String,
+    val scheduleText: String,
     val amountText: String,
     val categoryText: String,
     val noteText: String
@@ -39,6 +40,7 @@ class AutoBookRuleAdapter(
     class VH(itemView: View, private val onDelete: (AutoBookRuleUi) -> Unit) : RecyclerView.ViewHolder(itemView) {
         private val tvRuleType: TextView = itemView.findViewById(R.id.tvRuleType)
         private val tvRulePeriod: TextView = itemView.findViewById(R.id.tvRulePeriod)
+        private val tvRuleSchedule: TextView = itemView.findViewById(R.id.tvRuleSchedule)
         private val tvRuleAmount: TextView = itemView.findViewById(R.id.tvRuleAmount)
         private val tvRuleCategory: TextView = itemView.findViewById(R.id.tvRuleCategory)
         private val tvRuleNote: TextView = itemView.findViewById(R.id.tvRuleNote)
@@ -47,6 +49,7 @@ class AutoBookRuleAdapter(
         fun bind(item: AutoBookRuleUi) {
             tvRuleType.text = item.typeText
             tvRulePeriod.text = item.periodText
+            tvRuleSchedule.text = item.scheduleText
             tvRuleAmount.text = item.amountText
             tvRuleCategory.text = item.categoryText
             tvRuleNote.text = item.noteText

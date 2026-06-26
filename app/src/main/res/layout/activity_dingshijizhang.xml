@@ -157,6 +157,8 @@
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="6dp" />
 
+                        <include layout="@layout/include_timing_book_schedule_fields" />
+
                         <EditText
                             android:id="@+id/etAmount"
                             android:layout_width="match_parent"

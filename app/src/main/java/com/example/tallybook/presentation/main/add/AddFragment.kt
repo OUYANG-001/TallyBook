@@ -15,7 +15,6 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
@@ -96,7 +95,6 @@ class AddFragment : Fragment() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) startVoiceInput()
-        else Toast.makeText(requireContext(), "请允许麦克风权限后再使用语音记账", Toast.LENGTH_SHORT).show()
     }
 
     private val voiceInputLauncher = registerForActivityResult(
@@ -115,7 +113,6 @@ class AddFragment : Fragment() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) startCamera()
-        else Toast.makeText(requireContext(), "请允许相机权限后再使用拍照记账", Toast.LENGTH_SHORT).show()
     }
 
     private val takePictureLauncher = registerForActivityResult(
@@ -123,8 +120,6 @@ class AddFragment : Fragment() {
     ) { success ->
         if (success) {
             photoUri?.let { analyzeReceiptImage(it) }
-        } else {
-            Toast.makeText(requireContext(), "拍照失败，请重试", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -187,9 +182,6 @@ class AddFragment : Fragment() {
 
     private fun handleEffect(effect: AddUiEffect) {
         when (effect) {
-            is AddUiEffect.Toast -> {
-                Toast.makeText(requireContext(), effect.message, Toast.LENGTH_SHORT).show()
-            }
             is AddUiEffect.FillForm -> {
                 effect.recordType?.let { updateButtonState(it) }
                 effect.amountText?.let { etAmount.setText(it) }
@@ -340,7 +332,6 @@ class AddFragment : Fragment() {
         try {
             voiceInputLauncher.launch(intent)
         } catch (_: Exception) {
-            Toast.makeText(requireContext(), "当前设备不支持语音识别", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -355,7 +346,6 @@ class AddFragment : Fragment() {
         try {
             takePictureLauncher.launch(uri)
         } catch (_: Exception) {
-            Toast.makeText(requireContext(), "启动相机失败，请重试", Toast.LENGTH_SHORT).show()
         }
     }
 

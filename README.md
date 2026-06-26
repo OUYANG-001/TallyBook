@@ -8,9 +8,11 @@ Android 个人记账应用：本地 Room 存储、Supabase 云端同步、语音
 - 首页 / 账单统计图表
 - 分类与预算管理
 - 账单 Excel 导入导出
-- 定时记账与通知监听自动记账
+- **智能记账**：定时记账（AlarmManager + 广播）与通知监听自动记账
+- **通知栏看板**：前台 Service 常驻展示今日收支与剩余预算
 - 云端同步（账单、分类、预算、用户资料）
-- 异常消费多层预警
+- 异常消费多层预警（Element Plus 风格弹窗 + 系统通知）
+- Element Plus 风格对话框（修改账单、添加预算、异常预警等）
 
 ## 技术栈
 
@@ -19,7 +21,8 @@ Android 个人记账应用：本地 Room 存储、Supabase 云端同步、语音
 | UI | View + ViewModel（MVVM）、ViewBinding、Material |
 | 本地 | Room、SQLite |
 | 云端 | Supabase（REST、Storage、Edge Functions） |
-| 其他 | ML Kit OCR、Apache POI（Excel）、NotificationListener |
+| 后台能力 | Foreground Service、NotificationListenerService、`AlarmManager`、`BroadcastReceiver` |
+| 其他 | ML Kit OCR、Apache POI（Excel） |
 
 ## 项目结构
 
@@ -33,19 +36,20 @@ app/src/main/java/com/example/tallybook/
 │   ├── auth/                # 登录、注册
 │   ├── main/                # 主界面 Tab（home / bill / add / mine）
 │   └── feature/             # 独立功能页
-│       ├── autobook/        # 智能记账
+│       ├── autobook/        # 智能记账（定时 + 通知监听）
 │       ├── billmanage/      # 账单导入导出
 │       ├── budget/          # 预算管理
 │       ├── category/        # 分类管理
 │       ├── feedback/        # 问题反馈
 │       ├── legal/           # 用户协议、隐私政策
 │       ├── profile/         # 个人信息
-│       └── settings/        # 更多设置、AI 总结
-├── utils/
+│       └── settings/        # 更多设置
+├── service/                 # 前台 Service（通知栏今日收支看板）
+├── utils/                   # 偏好、ElementPlusDialog、调度工具等
 └── MyApplication.kt
 ```
 
-详细分层说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+详细分层与模块说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ---
 
@@ -85,7 +89,6 @@ const val ANON_KEY = "YOUR_SUPABASE_ANON_KEY"
 | [docs/supabase_cloud_tables.sql](docs/supabase_cloud_tables.sql) | 分类、预算、自动记账规则、预警设置等 |
 | [docs/supabase_profiles.sql](docs/supabase_profiles.sql) | 用户公开资料 `cloud_user_public_info` |
 | [docs/supabase_user_feedback.sql](docs/supabase_user_feedback.sql) | 问题反馈表 |
-| [docs/supabase_cloud_ai_monthly_summaries.sql](docs/supabase_cloud_ai_monthly_summaries.sql) | AI 月度总结 |
 
 完整合并版可参考 [docs/thesis_appendix_supabase_schema.sql](docs/thesis_appendix_supabase_schema.sql)。
 
@@ -159,8 +162,21 @@ const val ANON_KEY = "YOUR_SUPABASE_ANON_KEY"
 |------|-------------|
 | 语音记账 | `RECORD_AUDIO` |
 | 拍照记账 | `CAMERA`、相册读取 |
-| 通知监听自动记账 | 系统「通知使用权」+ 应用内开关 |
+| 通知监听自动记账 | 系统「通知使用权」+ 应用内开关（智能记账 → 自动记账） |
+| 定时记账 | `SCHEDULE_EXACT_ALARM`（Android 12+ 需在系统设置中允许精确闹钟）、`RECEIVE_BOOT_COMPLETED` |
+| 通知栏今日收支看板 | `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE` |
 | 云端功能 | 网络 `INTERNET` |
+
+---
+
+## 后台能力说明
+
+| 能力 | 实现 | 入口 |
+|------|------|------|
+| 定时记账 | `AlarmManager` → `TimingBookAlarmReceiver` → 写入 Room | 我的 → 智能记账 → 定时记账 |
+| 开机恢复闹钟 | `TimingBookBootReceiver`（`BOOT_COMPLETED`） | 自动 |
+| 通知自动记账 | `AutoBookNotificationListenerService` | 智能记账 → 自动记账 |
+| 通知栏看板 | `TodayDashboardForegroundService` | 我的 → 更多设置 → 通知栏看板 |
 
 ---
 
@@ -170,12 +186,13 @@ const val ANON_KEY = "YOUR_SUPABASE_ANON_KEY"
 |------|:-----------:|:-----------------:|:---------:|:----------:|:----------------:|
 | 登录 / 注册 | — | ✅ | ✅ RPC | — | — |
 | 手动记账、首页、预算（本地） | ✅ | — | — | — | — |
+| 定时记账、通知栏看板 | ✅ | — | — | — | — |
+| 通知监听自动记账 | ✅ | — | — | — | — |
 | 云端同步账单 / 元数据 | — | ✅ | ✅ | — | — |
 | 头像 / 资料同步 | — | ✅ | ✅ | ✅ `avatars` | — |
 | 问题反馈（含图） | — | ✅ | ✅ | ✅ `feedback-images` | — |
 | 小票图上传 | — | ✅ | — | ✅ `receipt-images` | — |
 | 拍照 AI 入账 | — | ✅ | ✅ | 可选 | ✅ |
-| AI 月度总结 | — | ✅ | ✅ | — | — |
 | Excel 导入导出 | ✅ | — | — | — | — |
 | 异常消费预警 | ✅ | — | — | — | — |
 
@@ -184,7 +201,7 @@ const val ANON_KEY = "YOUR_SUPABASE_ANON_KEY"
 ## 环境要求
 
 - Android Studio Ladybug 或更高
-- JDK 17
+- JDK 11（项目 `compileOptions` / `jvmTarget` 为 11）
 - minSdk 29 / targetSdk 36
 
 ## 快速开始
@@ -211,7 +228,7 @@ git remote add origin https://github.com/<your-username>/TallyBook.git
 git push -u origin main
 ```
 
-提交前请确认未包含 `local.properties`、`*.jks`、`app/release/*.apk`（见 `.gitignore`）。
+提交前请确认未包含 `local.properties`、`*.jks`、`SupabaseConfig.kt` 中的真实密钥、`app/release/*.apk`（见 `.gitignore`）。
 
 ## 开源说明
 

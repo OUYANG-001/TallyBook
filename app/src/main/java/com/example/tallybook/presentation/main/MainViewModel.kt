@@ -35,8 +35,6 @@ import java.util.Date
 import java.util.Locale
 
 sealed class MainUiEffect {
-    data class Toast(val message: String, val longDuration: Boolean = false) : MainUiEffect()
-
     data class AbnormalExpenseAlert(
         val alertUi: ElementPlusDialog.AbnormalExpenseAlertUi,
         val notificationText: String,
@@ -69,11 +67,11 @@ class MainViewModel(
     }
 
     fun requestCloudSync() {
-        runCloudSync(showResultToast = false, forceFullPull = false, notifyWhenFinished = false)
+        runCloudSync(forceFullPull = false, notifyWhenFinished = false)
     }
 
     fun requestCloudSyncNow() {
-        runCloudSync(showResultToast = true, forceFullPull = true, notifyWhenFinished = true)
+        runCloudSync(forceFullPull = true, notifyWhenFinished = true)
     }
 
     fun onAbnormalAlertShown(recordId: Long) {
@@ -215,14 +213,10 @@ class MainViewModel(
     }
 
     private fun runCloudSync(
-        showResultToast: Boolean,
         forceFullPull: Boolean,
         notifyWhenFinished: Boolean
     ) {
         if (!SupabaseConfig.isConfigured()) {
-            if (showResultToast) {
-                emitToast("Supabase 未配置")
-            }
             if (notifyWhenFinished) {
                 emitEffect(MainUiEffect.CloudSyncNowFinished)
             }
@@ -230,9 +224,6 @@ class MainViewModel(
         }
         val owner = AuthPrefs.getSavedUsername(appContext).orEmpty()
         if (owner.isBlank()) {
-            if (showResultToast) {
-                emitToast("请先登录")
-            }
             if (notifyWhenFinished) {
                 emitEffect(MainUiEffect.CloudSyncNowFinished)
             }
@@ -240,30 +231,9 @@ class MainViewModel(
         }
 
         viewModelScope.launch {
-            if (showResultToast) {
-                emitToast("正在同步到云端…")
-            }
-            val (recordsOk, metaOk) = withContext(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 runCloudSyncPipeline(owner, forceFullPull = forceFullPull)
             }
-            if (!showResultToast) {
-                if (!recordsOk || !metaOk) {
-                    val message = when {
-                        !recordsOk && !metaOk -> "云端同步失败，请检查网络与 Supabase 配置"
-                        !recordsOk -> "账单未同步到云端，请查看 Logcat：TallyCloudUpload"
-                        else -> "分类/预算等配置同步失败"
-                    }
-                    emitToast(message, longDuration = true)
-                }
-                return@launch
-            }
-            val message = when {
-                recordsOk && metaOk -> "云端同步成功"
-                recordsOk && !metaOk -> "账单已同步，配置同步失败"
-                !recordsOk && metaOk -> "账单同步失败，请查看 Logcat：TallyCloudUpload"
-                else -> "云端同步失败，请检查网络与 Supabase"
-            }
-            emitToast(message, longDuration = !(recordsOk && metaOk))
             if (notifyWhenFinished) {
                 emitEffect(MainUiEffect.CloudSyncNowFinished)
             }
@@ -325,12 +295,6 @@ class MainViewModel(
         val yuan = record.amountFen / 100.0
         val notePart = if (record.note.isNotBlank()) "  备注:${record.note}" else ""
         return "${sdf.format(Date(record.timeMillis))}  ¥${"%.2f".format(Locale.getDefault(), yuan)}  $cat$notePart"
-    }
-
-    private fun emitToast(message: String, longDuration: Boolean = false) {
-        viewModelScope.launch {
-            _effects.emit(MainUiEffect.Toast(message, longDuration))
-        }
     }
 
     private fun emitEffect(effect: MainUiEffect) {

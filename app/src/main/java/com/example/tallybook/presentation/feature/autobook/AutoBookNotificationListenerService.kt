@@ -17,8 +17,8 @@ class AutoBookNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val notification = sbn?.notification ?: return
-        val pref = getSharedPreferences("auto_book", MODE_PRIVATE)
-        if (!pref.getBoolean(AutoBookMonitorActivity.KEY_ENABLED, false)) return
+        val pref = getSharedPreferences(AutoBookViewModel.PREF_NAME, MODE_PRIVATE)
+        if (!pref.getBoolean(AutoBookViewModel.KEY_ENABLED, false)) return
 
         val extras = notification.extras ?: return
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()

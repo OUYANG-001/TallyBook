@@ -14,7 +14,6 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.Switch
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -57,7 +56,7 @@ class SmartBookActivity : AppCompatActivity() {
 
     private val db by lazy { AppDatabase.getInstance(applicationContext) }
     private val timingViewModel: TimingBookViewModel by viewModels {
-        TimingBookViewModelFactory(CategoryRepository(db), AutoBookRuleRepository(db))
+        TimingBookViewModelFactory(applicationContext, CategoryRepository(db), AutoBookRuleRepository(db))
     }
     private val autoBookViewModel: AutoBookViewModel by viewModels {
         AutoBookViewModelFactory(
@@ -71,6 +70,7 @@ class SmartBookActivity : AppCompatActivity() {
     private val ruleAdapter = AutoBookRuleAdapter { rule -> timingViewModel.deleteRule(rule.id) }
     private var suppressPeriodSelection = false
     private var suppressCategorySelection = false
+    private lateinit var scheduleFieldBinder: TimingBookScheduleFieldBinder
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,6 +122,7 @@ class SmartBookActivity : AppCompatActivity() {
             spPeriod.setSelection(state.periodTypeIndex)
             suppressPeriodSelection = false
         }
+        scheduleFieldBinder.updatePeriodTypeIndex(state.periodTypeIndex)
         val adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_item,
@@ -139,25 +140,16 @@ class SmartBookActivity : AppCompatActivity() {
 
     private fun handleTimingEffect(effect: TimingBookUiEffect) {
         when (effect) {
-            is TimingBookUiEffect.Toast -> {
-                Toast.makeText(this, effect.message, Toast.LENGTH_SHORT).show()
-            }
             TimingBookUiEffect.ClearForm -> {
                 etAmount.text?.clear()
                 etNote.text?.clear()
+                scheduleFieldBinder.resetToDefault()
             }
         }
     }
 
     private fun handleAutoBookEffect(effect: AutoBookUiEffect) {
         when (effect) {
-            is AutoBookUiEffect.Toast -> {
-                Toast.makeText(
-                    this,
-                    effect.message,
-                    if (effect.longDuration) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
-                ).show()
-            }
             AutoBookUiEffect.RequestTestNotification -> {
                 sendAutoBookTestNotification()
             }
@@ -183,6 +175,7 @@ class SmartBookActivity : AppCompatActivity() {
         switchAutoBook = findViewById(R.id.switchAutoBook)
         btnOpenPermission = findViewById(R.id.btnOpenPermission)
         btnSendTestNotification = findViewById(R.id.btnSendTestNotification)
+        scheduleFieldBinder = TimingBookScheduleFieldBinder(this, findViewById(R.id.main))
     }
 
     private fun setupListeners() {
@@ -194,7 +187,8 @@ class SmartBookActivity : AppCompatActivity() {
         btnAddRule.setOnClickListener {
             timingViewModel.addRule(
                 amountStr = etAmount.text?.toString().orEmpty(),
-                note = etNote.text?.toString().orEmpty()
+                note = etNote.text?.toString().orEmpty(),
+                schedule = scheduleFieldBinder.currentInput()
             )
         }
         switchAutoBook.setOnCheckedChangeListener { _, checked ->

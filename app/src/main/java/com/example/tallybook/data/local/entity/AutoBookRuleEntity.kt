@@ -13,7 +13,15 @@ data class AutoBookRuleEntity(
     val amountFen: Long,
     val note: String = "",
     val enabled: Int = 1,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    /** 触发小时 0-23 */
+    val triggerHour: Int = 8,
+    /** 触发分钟 0-59 */
+    val triggerMinute: Int = 0,
+    /** ISO 星期：1=周一 … 7=周日，用于每周规则 */
+    val dayOfWeek: Int = 1,
+    /** 每月日期 1-28，用于每月规则 */
+    val dayOfMonth: Int = 1
 )
 
 object AutoBookPeriodTypes {

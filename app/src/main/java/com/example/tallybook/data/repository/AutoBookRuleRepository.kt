@@ -13,6 +13,14 @@ class AutoBookRuleRepository(private val db: AppDatabase) {
         db.autoBookRuleDao().insertRule(rule)
     }
 
+    suspend fun getRuleById(id: Long): AutoBookRuleEntity? = withContext(Dispatchers.IO) {
+        db.autoBookRuleDao().getRuleById(id)
+    }
+
+    suspend fun getAllRulesSync(): List<AutoBookRuleEntity> = withContext(Dispatchers.IO) {
+        db.autoBookRuleDao().getAllRulesSync()
+    }
+
     suspend fun updateRule(rule: AutoBookRuleEntity) = withContext(Dispatchers.IO) {
         db.autoBookRuleDao().updateRule(rule)
     }

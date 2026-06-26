@@ -49,8 +49,6 @@ data class AddUiState(
 )
 
 sealed class AddUiEffect {
-    data class Toast(val message: String) : AddUiEffect()
-
     data class FillForm(
         val recordType: Int? = null,
         val amountText: String? = null,
@@ -148,23 +146,11 @@ class AddViewModel(
 
     fun saveRecord(amountStr: String, note: String) {
         val categoryId = selectedCategoryId.value
-        if (categoryId == null) {
-            emitToast("请选择分类")
-            return
-        }
-        if (amountStr.isBlank()) {
-            emitToast("请输入金额")
-            return
-        }
+        if (categoryId == null) return
+        if (amountStr.isBlank()) return
         val amount = amountStr.toDoubleOrNull() ?: 0.0
-        if (amount <= 0) {
-            emitToast("请输入有效的金额")
-            return
-        }
-        if (ownerUsername.isBlank()) {
-            emitToast("未登录")
-            return
-        }
+        if (amount <= 0) return
+        if (ownerUsername.isBlank()) return
         val record = ExpenseRecord(
             ownerUsername = ownerUsername,
             categoryId = categoryId,
@@ -229,10 +215,7 @@ class AddViewModel(
     }
 
     fun processReceiptImage(ocrText: String, uri: Uri) {
-        if (!SupabaseConfig.isConfigured()) {
-            emitToast("云端未配置，无法调用AI识别")
-            return
-        }
+        if (!SupabaseConfig.isConfigured()) return
         if (ownerUsername.isBlank()) return
 
         viewModelScope.launch {
@@ -249,7 +232,6 @@ class AddViewModel(
 
                     if (ocrText.isBlank()) {
                         log.finish(false, "ocr_empty（未识别到文字）")
-                        emitToast("未识别到文字，请换清晰图片")
                         uploadDeferred.cancel()
                         return@coroutineScope
                     }
@@ -266,7 +248,6 @@ class AddViewModel(
                     if (parsed == null) {
                         log.step("ai_parse_failed", aiResult.exceptionOrNull()?.message)
                         log.finish(false, "ai_parse_failed")
-                        emitToast("AI识别失败，请手动补充账单信息")
                         uploadDeferred.cancel()
                         return@coroutineScope
                     }
@@ -278,7 +259,6 @@ class AddViewModel(
                     val applyResult = applyAiResult(parsed, ocrText, log)
                     if (applyResult.category == null) {
                         log.finish(false, "no_category_matched hint=${parsed.categoryHint} id=${parsed.categoryLocalId}")
-                        emitToast("AI未能匹配分类，请手动点选分类后保存")
                         uploadDeferred.cancel()
                         return@coroutineScope
                     }
@@ -296,13 +276,11 @@ class AddViewModel(
                         emitEffect(AddUiEffect.RequestCloudSync)
                     }.onFailure { e ->
                         log.finish(false, "cloud_insert_failed: ${e.message}")
-                        emitToast(e.message ?: "入账失败")
                         uploadDeferred.cancel()
                         return@coroutineScope
                     }
 
                     log.finish(true, "入账完成(upload_async)")
-                    emitToast("AI识别结果已入云端账单")
                     emitEffect(AddUiEffect.ShowAiSuccessDialog)
                     emitEffect(
                         AddUiEffect.FillForm(
@@ -319,12 +297,10 @@ class AddViewModel(
                         .onSuccess { upload -> log.step("upload_bg_ok", upload.objectPath) }
                         .onFailure { e ->
                             log.step("upload_bg_failed", e.message)
-                            emitToast("账单已入账，小票图后台上传失败")
                         }
                 }
             } catch (e: Exception) {
                 log.finish(false, "exception: ${e.message}")
-                emitToast("识别异常：${e.message}")
             } finally {
                 actionsEnabled.value = true
             }
@@ -335,25 +311,14 @@ class AddViewModel(
         if (!SupabaseConfig.isConfigured() || ownerUsername.isBlank()) return
         viewModelScope.launch {
             receiptImageService.uploadReceiptImage(ownerUsername, uri)
-                .onSuccess { emitToast("小票图片已上传云端") }
-                .onFailure {
-                    emitToast("小票上传失败：${it.message ?: "请检查网络或后端配置"}")
-                }
         }
     }
 
     fun uploadReceiptImages(uris: List<Uri>) {
         if (uris.isEmpty() || !SupabaseConfig.isConfigured() || ownerUsername.isBlank()) return
         viewModelScope.launch {
-            var successCount = 0
             uris.forEach { uri ->
                 receiptImageService.uploadReceiptImage(ownerUsername, uri)
-                    .onSuccess { successCount++ }
-            }
-            if (successCount == uris.size) {
-                emitToast("已上传${uris.size}张小票")
-            } else {
-                emitToast("已上传$successCount/${uris.size}张，请检查网络后重试失败图片")
             }
         }
     }
@@ -454,10 +419,6 @@ class AddViewModel(
         } else {
             parsedTimeMillis
         }
-    }
-
-    private fun emitToast(message: String) {
-        viewModelScope.launch { _effects.emit(AddUiEffect.Toast(message)) }
     }
 
     private suspend fun emitEffect(effect: AddUiEffect) {

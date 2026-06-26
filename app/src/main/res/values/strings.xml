@@ -1,7 +1,13 @@
 <resources>
     <string name="app_name">TallyBook</string>
-    <!-- TODO: Remove or change this placeholder text -->
-    <string name="hello_blank_fragment">Hello blank fragment</string>
+    <string name="today_dashboard_channel_name">今日收支看板</string>
+    <string name="today_dashboard_channel_desc">在通知栏醒目常驻显示今日收支与剩余预算（高优先级，无声音）</string>
+    <string name="today_dashboard_notification_title">TallyBook · 今日收支</string>
+    <string name="today_dashboard_notification_subtext">常驻看板</string>
+    <string name="today_dashboard_notification_stop">关闭</string>
+    <string name="timing_book_channel_name">定时记账</string>
+    <string name="timing_book_channel_desc">定时记账执行结果通知</string>
+    <string name="timing_book_notification_title">定时记账已完成</string>
 
     <!-- 隐私协议（HTML 增强版） -->
     <string name="privacy_policy_content_html">

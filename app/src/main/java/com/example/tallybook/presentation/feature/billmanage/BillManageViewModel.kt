@@ -41,7 +41,6 @@ data class BillImportResult(
 )
 
 sealed class BillManageUiEffect {
-    data class Toast(val message: String) : BillManageUiEffect()
     data class RequestExportConfirm(val count: Int, val suggestedFilename: String) : BillManageUiEffect()
     data class ExportReady(val context: BillExportContext) : BillManageUiEffect()
     data class ImportFinished(val result: BillImportResult) : BillManageUiEffect()
@@ -145,7 +144,6 @@ class BillManageViewModel(
                     "${BillExcelIo.EXPORT_FILE_PREFIX}${dateFormat.format(Date())}${BillExcelIo.EXPORT_FILE_EXT}"
                 _effects.emit(BillManageUiEffect.RequestExportConfirm(records.size, filename))
             }.onFailure {
-                _effects.emit(BillManageUiEffect.Toast("导出失败：${it.message}"))
             }
         }
     }
@@ -166,21 +164,14 @@ class BillManageViewModel(
             }.onSuccess { ctx ->
                 _effects.emit(BillManageUiEffect.ExportReady(ctx))
             }.onFailure {
-                _effects.emit(BillManageUiEffect.Toast("导出失败：${it.message}"))
             }
         }
     }
 
     fun onExportWritten(recordCount: Int) {
-        viewModelScope.launch {
-            _effects.emit(BillManageUiEffect.Toast("导出成功，共 $recordCount 条"))
-        }
     }
 
     fun onExportWriteFailed(message: String) {
-        viewModelScope.launch {
-            _effects.emit(BillManageUiEffect.Toast("导出失败：$message"))
-        }
     }
 
     fun importFromBytes(bytes: ByteArray) {
@@ -192,7 +183,6 @@ class BillManageViewModel(
             }.onSuccess { result ->
                 _effects.emit(BillManageUiEffect.ImportFinished(result))
             }.onFailure {
-                _effects.emit(BillManageUiEffect.Toast("导入失败：${it.message}"))
             }
         }
     }

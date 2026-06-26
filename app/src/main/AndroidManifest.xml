@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".MyApplication"
@@ -41,16 +46,7 @@
             android:name=".presentation.feature.settings.SettingsActivity"
             android:exported="false" />
         <activity
-            android:name=".presentation.feature.settings.AiSummaryActivity"
-            android:exported="false" />
-        <activity
             android:name=".presentation.feature.autobook.SmartBookActivity"
-            android:exported="false" />
-        <activity
-            android:name=".presentation.feature.autobook.TimingBookActivity"
-            android:exported="false" />
-        <activity
-            android:name=".presentation.feature.autobook.AutoBookMonitorActivity"
             android:exported="false" />
         <service
             android:name=".presentation.feature.autobook.AutoBookNotificationListenerService"
@@ -60,6 +56,21 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <service
+            android:name=".service.TodayDashboardForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".presentation.feature.autobook.TimingBookAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".presentation.feature.autobook.TimingBookBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <activity
             android:name=".presentation.feature.billmanage.BillManageActivity"
             android:exported="false" />

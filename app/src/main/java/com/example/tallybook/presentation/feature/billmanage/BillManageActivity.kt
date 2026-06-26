@@ -10,7 +10,6 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -94,9 +93,6 @@ class BillManageActivity : AppCompatActivity() {
 
     private fun handleEffect(effect: BillManageUiEffect) {
         when (effect) {
-            is BillManageUiEffect.Toast -> {
-                Toast.makeText(this, effect.message, Toast.LENGTH_SHORT).show()
-            }
             is BillManageUiEffect.RequestExportConfirm -> {
                 AlertDialog.Builder(this)
                     .setTitle("确认导出")
@@ -115,11 +111,9 @@ class BillManageActivity : AppCompatActivity() {
                 createDocLauncher.launch(filename)
             }
             is BillManageUiEffect.ImportFinished -> {
-                val summary = "导入完成：成功 ${effect.result.imported} 条，失败 ${effect.result.failures.size} 条"
                 val failed = effect.result.failures
-                if (failed.isEmpty()) {
-                    Toast.makeText(this, summary, Toast.LENGTH_SHORT).show()
-                } else {
+                if (failed.isNotEmpty()) {
+                    val summary = "导入完成：成功 ${effect.result.imported} 条，失败 ${failed.size} 条"
                     val detailText = failed.take(10).joinToString("\n")
                     val suffix = if (failed.size > 10) "\n\n仅显示前10条，请检查源文件。" else ""
                     AlertDialog.Builder(this)
@@ -222,7 +216,6 @@ class BillManageActivity : AppCompatActivity() {
             }.onSuccess { bytes ->
                 viewModel.importFromBytes(bytes)
             }.onFailure {
-                Toast.makeText(this@BillManageActivity, "导入失败：${it.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }

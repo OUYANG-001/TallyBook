@@ -12,13 +12,14 @@ import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.EditText
 import android.widget.TextView
 import com.example.tallybook.R
 import java.util.Locale
 
 /**
  * Element Plus 风格 Dialog 工具（圆角卡片、标题栏、分割线、主色按钮）。
- * 用于异常支出预警、拍照来源、语音聆听/解析结果等场景。
+ * 用于异常支出预警、拍照来源、语音聆听/解析结果、修改账单等场景。
  */
 object ElementPlusDialog {
 
@@ -48,6 +49,97 @@ object ElementPlusDialog {
         val dateText: String,
         val categoryName: String?
     )
+
+    /** 首页账单修改弹窗的展示数据。 */
+    data class EditBillUi(
+        val recordTypeLabel: String,
+        val categoryName: String,
+        val amountText: String,
+        val note: String
+    )
+
+    /** 添加分类预算弹窗，供外部更新已选分类名称。 */
+    class AddCategoryBudgetHandle(
+        val dialog: Dialog,
+        val tvSelectedCategoryName: TextView,
+        val etAmount: EditText
+    )
+
+    fun showAddCategoryBudget(
+        context: Context,
+        onPickCategory: () -> Unit,
+        onSave: (amountYuan: String) -> Boolean
+    ): AddCategoryBudgetHandle {
+        val dialog = createDialog(context)
+        val root = LayoutInflater.from(context).inflate(R.layout.dialog_add_category_budget, null)
+
+        val tvSelectedCategoryName = root.findViewById<TextView>(R.id.tvSelectedCategoryName)
+        val etAmount = root.findViewById<EditText>(R.id.etAmount)
+        tvSelectedCategoryName.text = "未选择"
+
+        root.findViewById<View>(R.id.btnPickCategory).setOnClickListener { onPickCategory() }
+        root.findViewById<View>(R.id.btnClose).setOnClickListener { dialog.dismiss() }
+        root.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        root.findViewById<View>(R.id.btnConfirm).setOnClickListener {
+            val amountStr = etAmount.text?.toString()?.trim().orEmpty()
+            if (amountStr.isBlank()) {
+                showMessage(context, "提示", "请输入预算金额", confirmText = "知道了")
+                return@setOnClickListener
+            }
+            val amountYuan = amountStr.toDoubleOrNull()
+            if (amountYuan == null || amountYuan < 0) {
+                showMessage(context, "提示", "请输入有效的预算金额", confirmText = "知道了")
+                return@setOnClickListener
+            }
+            if (onSave(amountStr)) {
+                dialog.dismiss()
+            }
+        }
+
+        showWithMargin(context, dialog, root)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        return AddCategoryBudgetHandle(dialog, tvSelectedCategoryName, etAmount)
+    }
+
+    fun showEditBill(
+        context: Context,
+        ui: EditBillUi,
+        onConfirm: (amountYuan: Double, note: String) -> Unit
+    ): Dialog {
+        val dialog = createDialog(context)
+        val root = LayoutInflater.from(context).inflate(R.layout.dialog_edit_bill, null)
+
+        root.findViewById<TextView>(R.id.tvRecordType).text = ui.recordTypeLabel
+        root.findViewById<TextView>(R.id.tvCategoryName).text = ui.categoryName
+
+        val inputAmount = root.findViewById<EditText>(R.id.etEditAmount)
+        val inputNote = root.findViewById<EditText>(R.id.etEditNote)
+        inputAmount.setText(ui.amountText)
+        inputAmount.setSelection(inputAmount.text?.length ?: 0)
+        inputNote.setText(ui.note)
+
+        root.findViewById<View>(R.id.btnClose).setOnClickListener { dialog.dismiss() }
+        root.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        root.findViewById<View>(R.id.btnConfirm).setOnClickListener {
+            val amountStr = inputAmount.text?.toString()?.trim().orEmpty()
+            if (amountStr.isBlank()) {
+                showMessage(context, "提示", "请输入金额", confirmText = "知道了")
+                return@setOnClickListener
+            }
+            val amountYuan = amountStr.toDoubleOrNull()
+            if (amountYuan == null || amountYuan <= 0) {
+                showMessage(context, "提示", "请输入有效的金额", confirmText = "知道了")
+                return@setOnClickListener
+            }
+            dialog.dismiss()
+            onConfirm(amountYuan, inputNote.text?.toString().orEmpty())
+        }
+
+        showWithMargin(context, dialog, root)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        inputAmount.requestFocus()
+        return dialog
+    }
 
     fun showVoiceParseResult(context: Context, ui: VoiceParseResultUi): Dialog {
         val dialog = createDialog(context)

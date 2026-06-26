@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -21,7 +20,7 @@ import com.example.tallybook.data.local.BudgetPeriodTypes
 import com.example.tallybook.data.repository.BudgetRepository
 import com.example.tallybook.utils.AuthPrefs
 import com.example.tallybook.databinding.ActivityYusuanguanliBinding
-import com.example.tallybook.databinding.DialogAddCategoryBudgetBinding
+import com.example.tallybook.utils.ElementPlusDialog
 import kotlinx.coroutines.launch
 
 class BudgetManageActivity : AppCompatActivity() {
@@ -36,7 +35,7 @@ class BudgetManageActivity : AppCompatActivity() {
 
     private val listAdapter = CategoryBudgetAdapter()
 
-    private var addBudgetDialogBinding: DialogAddCategoryBudgetBinding? = null
+    private var addBudgetDialogHandle: ElementPlusDialog.AddCategoryBudgetHandle? = null
     private var pendingCategoryId: Int? = null
 
     private val pickCategoryLauncher = registerForActivityResult(
@@ -48,7 +47,7 @@ class BudgetManageActivity : AppCompatActivity() {
         val name = data.getStringExtra(SelectExpenseCategoryActivity.EXTRA_CATEGORY_NAME).orEmpty()
         if (id > 0) {
             pendingCategoryId = id
-            addBudgetDialogBinding?.tvSelectedCategoryName?.text = name
+            addBudgetDialogHandle?.tvSelectedCategoryName?.text = name
         }
     }
 
@@ -134,69 +133,36 @@ class BudgetManageActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val visible = viewModel.getVisibleExpenseCategoriesSync()
             if (visible.isEmpty()) {
-                Toast.makeText(
-                    this@BudgetManageActivity,
-                    "暂无可见的支出分类，请在「分类管理」中开启显示",
-                    Toast.LENGTH_SHORT
-                ).show()
                 return@launch
             }
 
             pendingCategoryId = null
-            val dialogBinding = DialogAddCategoryBudgetBinding.inflate(layoutInflater)
-            addBudgetDialogBinding = dialogBinding
-            dialogBinding.tvSelectedCategoryName.text = "未选择"
-
-            dialogBinding.btnPickCategory.setOnClickListener {
-                pickCategoryLauncher.launch(
-                    Intent(this@BudgetManageActivity, SelectExpenseCategoryActivity::class.java)
-                )
-            }
-
-            val dialog = AlertDialog.Builder(this@BudgetManageActivity)
-                .setView(dialogBinding.root)
-                .setNegativeButton("取消") { _, _ ->
-                    addBudgetDialogBinding = null
-                }
-                .setPositiveButton("保存", null)
-                .create()
-
-            dialog.setOnShowListener {
-                val btn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                btn.setOnClickListener {
+            val handle = ElementPlusDialog.showAddCategoryBudget(
+                this@BudgetManageActivity,
+                onPickCategory = {
+                    pickCategoryLauncher.launch(
+                        Intent(this@BudgetManageActivity, SelectExpenseCategoryActivity::class.java)
+                    )
+                },
+                onSave = { yuan ->
                     val id = pendingCategoryId
                     if (id == null || id <= 0) {
-                        Toast.makeText(
+                        ElementPlusDialog.showMessage(
                             this@BudgetManageActivity,
-                            "请先点击「选择支出分类」",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@setOnClickListener
-                    }
-                    val yuan = dialogBinding.etAmount.text?.toString().orEmpty()
-                    if (yuan.isBlank()) {
-                        Toast.makeText(
-                            this@BudgetManageActivity,
-                            "请输入预算金额",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@setOnClickListener
+                            "提示",
+                            "请选择支出分类",
+                            confirmText = "知道了"
+                        )
+                        return@showAddCategoryBudget false
                     }
                     viewModel.addOrUpdateCategoryBudget(id, yuan)
-                    addBudgetDialogBinding = null
-                    dialog.dismiss()
+                    true
                 }
-            }
-
-            dialog.setOnDismissListener {
-                addBudgetDialogBinding = null
-            }
-
-            dialog.show()
-            dialog.window?.setLayout(
-                (resources.displayMetrics.widthPixels * 0.92f).toInt(),
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             )
+            addBudgetDialogHandle = handle
+            handle.dialog.setOnDismissListener {
+                addBudgetDialogHandle = null
+            }
         }
     }
 }

@@ -30,5 +30,8 @@ signing.properties
 .env
 .env.*
 
+# Local temp / resume drafts
+_resume_extract/
+
 # Recovery scripts (local only)
 /scripts/recovered/

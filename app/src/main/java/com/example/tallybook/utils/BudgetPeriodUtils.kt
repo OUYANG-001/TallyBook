@@ -37,4 +37,12 @@ object BudgetPeriodUtils {
             BudgetPeriodTypes.WEEK -> currentWeekRangeMillis(now)
             else -> currentMonthRangeMillis(now)
         }
+
+    /** 当天 [start, end) 毫秒时间戳 */
+    fun todayRangeMillis(now: Instant = Instant.now()): Pair<Long, Long> {
+        val date = LocalDate.ofInstant(now, zone)
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return start to end
+    }
 }

@@ -21,7 +21,7 @@ import com.example.tallybook.data.local.dao.ExpenseRecordDao
         ExpenseRecord::class,
         AutoBookRuleEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -47,7 +47,8 @@ abstract class AppDatabase : RoomDatabase() {
                         TallyBookMigrations.MIGRATION_3_4,
                         TallyBookMigrations.MIGRATION_4_5,
                         TallyBookMigrations.MIGRATION_5_6,
-                        TallyBookMigrations.MIGRATION_6_7
+                        TallyBookMigrations.MIGRATION_6_7,
+                        TallyBookMigrations.MIGRATION_7_8
                     )
                     .build()
                 INSTANCE = instance

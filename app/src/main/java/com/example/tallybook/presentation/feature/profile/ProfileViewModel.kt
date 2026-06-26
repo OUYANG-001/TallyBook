@@ -28,7 +28,6 @@ data class ProfileUiState(
 )
 
 sealed class ProfileUiEffect {
-    data class Toast(val message: String) : ProfileUiEffect()
     data object NavigateToLogin : ProfileUiEffect()
     data object AvatarUpdated : ProfileUiEffect()
 }
@@ -85,10 +84,8 @@ class ProfileViewModel(
                 AuthPrefs.clear(appContext)
                 appContext.getSharedPreferences("auto_book", Context.MODE_PRIVATE).edit().clear().apply()
             }.onSuccess {
-                _effects.emit(ProfileUiEffect.Toast("已注销并清空所有数据"))
                 _effects.emit(ProfileUiEffect.NavigateToLogin)
             }.onFailure {
-                _effects.emit(ProfileUiEffect.Toast("注销失败：${it.message}"))
             }
         }
     }
@@ -97,7 +94,6 @@ class ProfileViewModel(
         UserProfilePrefs.setAvatarUri(appContext, uri)
         viewModelScope.launch {
             _effects.emit(ProfileUiEffect.AvatarUpdated)
-            _effects.emit(ProfileUiEffect.Toast("头像已更新"))
             uploadAvatarToCloud(uri)
         }
     }
@@ -111,9 +107,6 @@ class ProfileViewModel(
                     syncProfileToCloud(UserProfilePrefs.getNickname(appContext))
                 }
                 .onFailure {
-                    _effects.emit(
-                        ProfileUiEffect.Toast("头像云端同步失败：${friendlyCloudError(it)}")
-                    )
                 }
         }
     }
@@ -126,24 +119,7 @@ class ProfileViewModel(
                 ownerUsername = ownerUsername,
                 nickname = nickname,
                 avatarUrl = avatarUrl
-            ).onFailure {
-                _effects.emit(
-                    ProfileUiEffect.Toast("资料云端同步失败：${friendlyCloudError(it)}")
-                )
-            }
-        }
-    }
-
-    private fun friendlyCloudError(t: Throwable): String {
-        val msg = t.message.orEmpty()
-        return when {
-            "http=404" in msg || "http=42P01" in msg || "relation" in msg ->
-                "后端表不存在，请创建 cloud_user_public_info"
-            "http=401" in msg || "http=403" in msg || "permission denied" in msg ->
-                "权限不足，请检查 RLS/Storage 策略"
-            "timeout" in msg.lowercase() || "failed to connect" in msg.lowercase() ->
-                "网络超时，请检查网络或代理"
-            else -> msg.take(120).ifBlank { "未知错误，请看 Logcat: TallyCloudUpload" }
+            )
         }
     }
 }

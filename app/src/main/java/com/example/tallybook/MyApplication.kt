@@ -5,6 +5,7 @@ import com.example.tallybook.data.local.AppDatabase
 import com.example.tallybook.data.local.CategoryInitializer
 import com.example.tallybook.data.repository.CategoryRepository
 import com.example.tallybook.data.repository.UserRepository
+import com.example.tallybook.presentation.feature.autobook.TimingBookAlarmScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,6 +28,7 @@ class MyApplication : Application() {
             if (count == 0) {
                 categoryRepository.insertAll(CategoryInitializer.getAllDefaultCategories())
             }
+            TimingBookAlarmScheduler.rescheduleAll(this@MyApplication)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.example.tallybook.presentation.feature.autobook
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -28,12 +29,12 @@ data class TimingBookUiState(
 )
 
 sealed class TimingBookUiEffect {
-    data class Toast(val message: String) : TimingBookUiEffect()
     data object ClearForm : TimingBookUiEffect()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimingBookViewModel(
+    private val appContext: Context,
     private val categoryRepository: CategoryRepository,
     private val autoBookRuleRepository: AutoBookRuleRepository
 ) : ViewModel() {
@@ -54,6 +55,9 @@ class TimingBookViewModel(
     }
 
     init {
+        viewModelScope.launch {
+            TimingBookAlarmScheduler.rescheduleAll(appContext)
+        }
         viewModelScope.launch {
             combine(
                 recordType,
@@ -102,17 +106,11 @@ class TimingBookViewModel(
         selectedCategoryIndex.value = position
     }
 
-    fun addRule(amountStr: String, note: String) {
+    fun addRule(amountStr: String, note: String, schedule: TimingBookScheduleInput) {
         val categoryId = currentCategories.getOrNull(selectedCategoryIndex.value)?.id
-        if (categoryId == null || currentCategories.isEmpty()) {
-            emitToast("请选择分类")
-            return
-        }
+        if (categoryId == null || currentCategories.isEmpty()) return
         val amount = amountStr.toDoubleOrNull()
-        if (amount == null || amount <= 0) {
-            emitToast("请输入有效金额")
-            return
-        }
+        if (amount == null || amount <= 0) return
         val periodType = when (periodTypeIndex.value) {
             0 -> AutoBookPeriodTypes.DAILY
             1 -> AutoBookPeriodTypes.WEEKLY
@@ -123,19 +121,23 @@ class TimingBookViewModel(
             periodType = periodType,
             categoryId = categoryId,
             amountFen = (amount * 100).toLong(),
-            note = note
+            note = note,
+            triggerHour = schedule.triggerHour.coerceIn(0, 23),
+            triggerMinute = schedule.triggerMinute.coerceIn(0, 59),
+            dayOfWeek = schedule.dayOfWeek.coerceIn(1, 7),
+            dayOfMonth = schedule.dayOfMonth.coerceIn(1, 28)
         )
         viewModelScope.launch {
-            autoBookRuleRepository.insertRule(rule)
+            val id = autoBookRuleRepository.insertRule(rule)
+            TimingBookAlarmScheduler.schedule(appContext, rule.copy(id = id))
             emitEffect(TimingBookUiEffect.ClearForm)
-            emitToast("已添加定时记账规则")
         }
     }
 
     fun deleteRule(ruleId: Long) {
         viewModelScope.launch {
+            TimingBookAlarmScheduler.cancel(appContext, ruleId)
             autoBookRuleRepository.deleteRule(ruleId)
-            emitToast("已删除规则")
         }
     }
 
@@ -159,15 +161,12 @@ class TimingBookViewModel(
                     AutoBookPeriodTypes.WEEKLY -> "每周"
                     else -> "每月"
                 },
+                scheduleText = TimingBookScheduleFormatter.formatScheduleText(rule),
                 amountText = "¥${String.format("%.2f", rule.amountFen / 100.0)}",
                 categoryText = "分类：${categoryNameMap[rule.categoryId] ?: "未知分类"}",
                 noteText = "备注：${if (rule.note.isBlank()) "无" else rule.note}"
             )
         }
-    }
-
-    private fun emitToast(message: String) {
-        viewModelScope.launch { _effects.emit(TimingBookUiEffect.Toast(message)) }
     }
 
     private suspend fun emitEffect(effect: TimingBookUiEffect) {
@@ -176,13 +175,18 @@ class TimingBookViewModel(
 }
 
 class TimingBookViewModelFactory(
+    private val appContext: Context,
     private val categoryRepository: CategoryRepository,
     private val autoBookRuleRepository: AutoBookRuleRepository
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(TimingBookViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return TimingBookViewModel(categoryRepository, autoBookRuleRepository) as T
+            return TimingBookViewModel(
+                appContext.applicationContext,
+                categoryRepository,
+                autoBookRuleRepository
+            ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

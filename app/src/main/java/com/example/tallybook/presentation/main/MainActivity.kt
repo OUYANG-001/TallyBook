@@ -3,7 +3,6 @@ package com.example.tallybook.presentation.main
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
@@ -25,6 +24,7 @@ import com.example.tallybook.presentation.main.bill.BillFragment
 import com.example.tallybook.presentation.main.home.HomeFragment
 import com.example.tallybook.presentation.main.mine.MineFragment
 import com.example.tallybook.utils.ElementPlusDialog
+import com.example.tallybook.utils.TodayDashboardController
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         setupViewPager()
         observeViewModel()
         viewModel.onMainCreated()
+        TodayDashboardController.ensureStartedIfEnabled(this)
     }
 
     override fun onStart() {
@@ -63,6 +64,8 @@ class MainActivity : AppCompatActivity() {
     private fun setupViewPager() {
         val adapter = ViewPagerAdapter(this)
         binding.viewPager.adapter = adapter
+        // 底部导航已负责切 Tab；关闭 ViewPager 横向滑动，避免与首页账单侧滑冲突
+        binding.viewPager.isUserInputEnabled = false
 
         binding.viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
@@ -105,13 +108,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleEffect(effect: MainUiEffect) {
         when (effect) {
-            is MainUiEffect.Toast -> {
-                Toast.makeText(
-                    this,
-                    effect.message,
-                    if (effect.longDuration) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
-                ).show()
-            }
             is MainUiEffect.AbnormalExpenseAlert -> {
                 ElementPlusDialog.showAbnormalExpenseAlert(this, effect.alertUi)
                 notifyAbnormalExpense(effect.notificationText)

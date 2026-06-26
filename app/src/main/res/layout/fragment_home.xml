@@ -218,23 +218,6 @@
             android:layout_height="24dp"
             android:src="@drawable/ic_date"
             android:contentDescription="日历" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCloudSync"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginStart="8dp"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="同步云端"
-            android:textColor="#397C6D"
-            android:textSize="12sp"
-            app:cornerRadius="8dp"
-            app:strokeColor="#397C6D"
-            app:strokeWidth="1dp" />
     </LinearLayout>
 
     <!-- 账单列表 -->
