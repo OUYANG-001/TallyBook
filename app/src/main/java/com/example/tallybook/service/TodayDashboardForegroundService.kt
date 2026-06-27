@@ -17,7 +17,7 @@ import com.example.tallybook.data.local.AppDatabase
 import com.example.tallybook.data.local.entity.Category
 import com.example.tallybook.presentation.main.MainActivity
 import com.example.tallybook.utils.AuthPrefs
-import com.example.tallybook.utils.TodayDashboardPrefs
+import com.example.tallybook.utils.NotificationPermission
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,6 +50,10 @@ class TodayDashboardForegroundService : Service() {
         }
 
         val initialSnapshot = TodayDashboardSnapshot.empty()
+        if (!NotificationPermission.canPostNotifications(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startForeground(NOTIFICATION_ID, buildNotification(initialSnapshot))
         observeAndUpdate()
         return START_STICKY
@@ -67,8 +71,11 @@ class TodayDashboardForegroundService : Service() {
             categoryMap = TodayDashboardReader.loadCategoryMap(db)
             val owner = AuthPrefs.getSavedUsername(applicationContext).orEmpty()
             TodayDashboardReader.observeSnapshot(db, owner, categoryMap).collect { snapshot ->
-                val manager = getSystemService(NotificationManager::class.java)
-                manager.notify(NOTIFICATION_ID, buildNotification(snapshot))
+                NotificationPermission.notifyManager(
+                    this@TodayDashboardForegroundService,
+                    NOTIFICATION_ID,
+                    buildNotification(snapshot)
+                )
             }
         }
     }

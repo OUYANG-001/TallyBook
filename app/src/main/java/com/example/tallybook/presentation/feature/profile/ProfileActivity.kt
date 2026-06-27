@@ -1,6 +1,5 @@
 package com.example.tallybook.presentation.feature.profile
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +16,7 @@ import com.example.tallybook.data.remote.SupabaseUserPublicInfoService
 import com.example.tallybook.databinding.ActivityGerenxinxiBinding
 import com.example.tallybook.presentation.auth.login.LoginActivity
 import com.example.tallybook.utils.AuthPrefs
+import com.example.tallybook.utils.ElementPlusDialog
 import com.example.tallybook.utils.UserProfilePrefs
 import kotlinx.coroutines.launch
 
@@ -115,14 +115,22 @@ class ProfileActivity : AppCompatActivity() {
     }
 
     private fun confirmAndUnregister() {
-        AlertDialog.Builder(this)
-            .setTitle("确认注销账号")
-            .setMessage("注销后将销毁所有数据（包括账单、预算、自动记账规则和登录信息），且不可恢复。是否继续？")
-            .setNegativeButton("取消", null)
-            .setPositiveButton("确认注销") { _, _ ->
-                viewModel.unregisterAccount()
-            }
-            .show()
+        ElementPlusDialog.showConfirm(
+            context = this,
+            title = "确认注销账号",
+            message = "注销后数据将被永久删除且不可恢复，请确认是否继续：",
+            confirmText = "确认注销",
+            confirmDanger = true,
+            warningItemsTitle = "将删除以下内容",
+            warningItems = listOf(
+                "全部账单记录",
+                "预算与分类配置",
+                "自动记账规则",
+                "登录信息与本地缓存"
+            )
+        ) {
+            viewModel.unregisterAccount()
+        }
     }
 
     private fun navigateToLogin() {

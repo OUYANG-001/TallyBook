@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -15,6 +16,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.widget.NestedScrollView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
@@ -80,6 +82,7 @@ class AddFragment : Fragment() {
     private lateinit var recyclerCategories: androidx.recyclerview.widget.RecyclerView
     private lateinit var tvDate: TextView
     private lateinit var etNote: EditText
+    private lateinit var scrollContent: NestedScrollView
     private lateinit var btnSave: Button
     private lateinit var btnVoiceInput: View
     private lateinit var btnPhotoInput: View
@@ -197,6 +200,8 @@ class AddFragment : Fragment() {
             }
             AddUiEffect.ShowAiSuccessDialog -> showAiAddedSuccessDialog()
             is AddUiEffect.ShowVoiceParseResult -> showVoiceParseResultDialog(effect.ui)
+            is AddUiEffect.ShowTip -> ElementPlusDialog.showTip(requireContext(), effect.message)
+            AddUiEffect.DismissLoading -> ElementPlusDialog.dismissLoading()
         }
     }
 
@@ -212,6 +217,7 @@ class AddFragment : Fragment() {
         recyclerCategories = view.findViewById(R.id.recyclerCategories)
         tvDate = view.findViewById(R.id.tvDate)
         etNote = view.findViewById(R.id.etNote)
+        scrollContent = view.findViewById(R.id.addScrollContent)
         btnSave = view.findViewById(R.id.btnSave)
         btnVoiceInput = view.findViewById(R.id.btnVoiceInput)
         btnPhotoInput = view.findViewById(R.id.btnPhotoInput)
@@ -230,6 +236,25 @@ class AddFragment : Fragment() {
         }
         btnVoiceInput.setOnClickListener { ensureVoicePermissionThenStart() }
         btnPhotoInput.setOnClickListener { showPhotoInputChooser() }
+        setupInputScrollBehavior()
+    }
+
+    private fun setupInputScrollBehavior() {
+        listOf(etAmount, etNote).forEach { field ->
+            field.setOnFocusChangeListener { target, hasFocus ->
+                if (hasFocus) scrollToInput(target)
+            }
+        }
+    }
+
+    private fun scrollToInput(target: View) {
+        scrollContent.post {
+            val rect = Rect()
+            target.getDrawingRect(rect)
+            scrollContent.offsetDescendantRectToMyCoords(target, rect)
+            val offset = (24 * resources.displayMetrics.density).toInt()
+            scrollContent.smoothScrollTo(0, (rect.top - offset).coerceAtLeast(0))
+        }
     }
 
     private fun setupRecyclerView() {
@@ -350,6 +375,8 @@ class AddFragment : Fragment() {
     }
 
     private fun analyzeReceiptImage(uri: Uri) {
+        if (!isAdded) return
+        ElementPlusDialog.showLoading(requireContext(), "正在分析图中内容")
         viewLifecycleOwner.lifecycleScope.launch {
             val log = ReceiptPhotoLog.start("拍照AI-OCR")
             val ocrText = withContext(Dispatchers.Default) { recognizeText(uri, log) }

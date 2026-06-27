@@ -12,7 +12,7 @@ import com.example.tallybook.data.repository.ExpenseRecordRepository
 import com.example.tallybook.utils.AuthPrefs
 import com.example.tallybook.utils.TimingBookExecutionPrefs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.example.tallybook.utils.NotificationPermission
 import java.util.Locale
 
 object TimingBookExecutor {
@@ -89,6 +89,6 @@ object TimingBookExecutor {
             .setContentText(text)
             .setAutoCancel(true)
             .build()
-        manager.notify((9000 + (rule.id and 0xFFF).toInt()), notification)
+        NotificationPermission.notifyManager(context, (9000 + (rule.id and 0xFFF).toInt()), notification)
     }
 }

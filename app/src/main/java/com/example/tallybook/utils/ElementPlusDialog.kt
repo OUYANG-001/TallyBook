@@ -14,14 +14,26 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.EditText
 import android.widget.TextView
+import android.os.Handler
+import android.os.Looper
 import com.example.tallybook.R
 import java.util.Locale
 
 /**
  * Element Plus 风格 Dialog 工具（圆角卡片、标题栏、分割线、主色按钮）。
- * 用于异常支出预警、拍照来源、语音聆听/解析结果、修改账单等场景。
+ * 用于异常支出预警、拍照来源、语音聆听/解析结果、修改账单、确认操作等场景。
  */
 object ElementPlusDialog {
+
+    /** 轻量加载弹窗句柄，分析图片等耗时操作结束后需 [dismissLoading]。 */
+    class LoadingHandle internal constructor(private val dialog: Dialog) {
+        fun dismiss() {
+            if (dialog.isShowing) dialog.dismiss()
+        }
+    }
+
+    private val tipHandler = Handler(Looper.getMainLooper())
+    private var activeLoadingDialog: Dialog? = null
 
     data class AbnormalExpenseAlertUi(
         val categoryName: String,
@@ -235,6 +247,113 @@ object ElementPlusDialog {
         bindDismiss(root, dialog, R.id.btnClose, R.id.btnCancel)
         showWithMargin(context, dialog, root)
         return dialog
+    }
+
+    /**
+     * Element Plus 风格确认弹窗（取消 + 确认）。
+     * @param confirmDanger 为 true 时确认按钮使用危险色，适用于注销等不可逆操作。
+     */
+    fun showConfirm(
+        context: Context,
+        title: String,
+        message: String,
+        cancelText: String = "取消",
+        confirmText: String = "确定",
+        confirmDanger: Boolean = false,
+        warningItemsTitle: String? = null,
+        warningItems: List<String> = emptyList(),
+        onConfirm: () -> Unit
+    ): Dialog {
+        val dialog = createDialog(context)
+        val root = LayoutInflater.from(context).inflate(R.layout.dialog_element_confirm, null)
+
+        root.findViewById<TextView>(R.id.tvTitle).text = title
+        root.findViewById<TextView>(R.id.tvMessage).text = message
+        root.findViewById<TextView>(R.id.btnCancel).text = cancelText
+        val btnConfirm = root.findViewById<TextView>(R.id.btnConfirm)
+        btnConfirm.text = confirmText
+        if (confirmDanger) {
+            btnConfirm.setBackgroundResource(R.drawable.bg_el_btn_danger)
+            btnConfirm.setTextColor(context.getColor(R.color.white))
+        }
+
+        val sectionWarning = root.findViewById<View>(R.id.sectionWarningItems)
+        val containerWarning = root.findViewById<LinearLayout>(R.id.containerWarningItems)
+        if (warningItems.isNotEmpty()) {
+            sectionWarning.visibility = View.VISIBLE
+            warningItemsTitle?.let {
+                root.findViewById<TextView>(R.id.tvWarningItemsTitle).text = it
+            }
+            containerWarning.removeAllViews()
+            warningItems.forEach { item ->
+                containerWarning.addView(createBulletView(context, item))
+            }
+        } else {
+            sectionWarning.visibility = View.GONE
+        }
+
+        root.findViewById<View>(R.id.btnClose).setOnClickListener { dialog.dismiss() }
+        root.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener {
+            dialog.dismiss()
+            onConfirm()
+        }
+
+        showWithMargin(context, dialog, root)
+        return dialog
+    }
+
+    /** Element Plus Message 风格轻提示：顶部小窗，自动消失。 */
+    fun showTip(context: Context, message: String, durationMs: Long = 2600L) {
+        val dialog = Dialog(context, R.style.Theme_TallyBook_ElementDialog)
+        val root = LayoutInflater.from(context).inflate(R.layout.view_el_tip_message, null)
+        root.findViewById<TextView>(R.id.tvTipMessage).text = message
+        dialog.setContentView(root)
+        dialog.setCancelable(true)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            addFlags(
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            )
+            val topMargin = (72 * context.resources.displayMetrics.density).toInt()
+            val horizontalMargin = (24 * context.resources.displayMetrics.density).toInt()
+            val contentWidth = context.resources.displayMetrics.widthPixels - horizontalMargin * 2
+            setLayout(contentWidth, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            attributes = attributes.apply { y = topMargin }
+        }
+        dialog.show()
+        tipHandler.postDelayed({ if (dialog.isShowing) dialog.dismiss() }, durationMs)
+    }
+
+    /** 居中加载弹窗，用于拍照分析等等待场景。 */
+    fun showLoading(context: Context, message: String): LoadingHandle {
+        dismissLoading()
+        val dialog = createDialog(context)
+        val root = LayoutInflater.from(context).inflate(R.layout.dialog_el_loading, null)
+        root.findViewById<TextView>(R.id.tvLoadingMessage).text = message
+        dialog.setContentView(root)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val marginPx = (24 * context.resources.displayMetrics.density).toInt()
+            val maxWidthPx = (320 * context.resources.displayMetrics.density).toInt()
+            val screenWidth = context.resources.displayMetrics.widthPixels
+            val contentWidth = (screenWidth - marginPx * 2).coerceAtMost(maxWidthPx)
+            setLayout(contentWidth, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.CENTER)
+        }
+        activeLoadingDialog = dialog
+        dialog.show()
+        return LoadingHandle(dialog)
+    }
+
+    fun dismissLoading() {
+        activeLoadingDialog?.let { if (it.isShowing) it.dismiss() }
+        activeLoadingDialog = null
     }
 
     fun showMessage(

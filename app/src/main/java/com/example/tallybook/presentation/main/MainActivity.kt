@@ -3,10 +3,12 @@ package com.example.tallybook.presentation.main
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Bundle
+import android.view.View
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +26,7 @@ import com.example.tallybook.presentation.main.bill.BillFragment
 import com.example.tallybook.presentation.main.home.HomeFragment
 import com.example.tallybook.presentation.main.mine.MineFragment
 import com.example.tallybook.utils.ElementPlusDialog
+import com.example.tallybook.utils.NotificationPermission
 import com.example.tallybook.utils.TodayDashboardController
 import kotlinx.coroutines.launch
 
@@ -50,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setupImeBehavior()
         setupViewPager()
         observeViewModel()
         viewModel.onMainCreated()
@@ -59,6 +63,15 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onMainStarted()
+    }
+
+    private fun setupImeBehavior() {
+        // 键盘弹出时隐藏底部导航，避免 adjustResize 把导航栏顶到键盘上方遮挡表单
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            binding.bottomNavigation.visibility = if (imeVisible) View.GONE else View.VISIBLE
+            insets
+        }
     }
 
     private fun setupViewPager() {
@@ -137,7 +150,7 @@ class MainActivity : AppCompatActivity() {
             .setAutoCancel(true)
             .build()
 
-        NotificationManagerCompat.from(this).notify(9001, notification)
+        NotificationPermission.notifyCompat(this, 9001, notification)
     }
 
     fun requestCloudSync() {

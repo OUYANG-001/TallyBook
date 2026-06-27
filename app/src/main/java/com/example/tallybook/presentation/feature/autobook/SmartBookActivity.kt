@@ -18,7 +18,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
+import com.example.tallybook.utils.NotificationPermission
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -287,7 +287,7 @@ class SmartBookActivity : AppCompatActivity() {
             .setAutoCancel(true)
             .build()
 
-        NotificationManagerCompat.from(this).notify(10086, notification)
+        NotificationPermission.notifyCompat(this, 10086, notification)
         autoBookViewModel.onTestNotificationSent(text)
     }
 }

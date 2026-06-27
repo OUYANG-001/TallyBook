@@ -1,8 +1,10 @@
 package com.example.tallybook.utils
 
+import android.Manifest
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -16,6 +18,7 @@ import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.example.tallybook.R
 import kotlin.math.sin
 
@@ -256,6 +259,15 @@ object VoiceListeningDialog {
 
         fun startListening() {
             if (destroyed) return
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                errorCallback(
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
+                    "缺少麦克风权限"
+                )
+                return
+            }
             recognizer.cancel()
             listeningCallback()
             recognizer.startListening(buildIntent())

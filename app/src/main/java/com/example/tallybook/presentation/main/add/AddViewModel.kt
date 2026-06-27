@@ -64,6 +64,12 @@ sealed class AddUiEffect {
 
     /** 语音输入解析完成后的 Element Plus 结果弹窗。 */
     data class ShowVoiceParseResult(val ui: ElementPlusDialog.VoiceParseResultUi) : AddUiEffect()
+
+    /** 顶部轻提示（校验失败、解析失败等）。 */
+    data class ShowTip(val message: String) : AddUiEffect()
+
+    /** 关闭拍照分析等场景的加载弹窗。 */
+    data object DismissLoading : AddUiEffect()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -145,12 +151,29 @@ class AddViewModel(
     }
 
     fun saveRecord(amountStr: String, note: String) {
-        val categoryId = selectedCategoryId.value
-        if (categoryId == null) return
-        if (amountStr.isBlank()) return
-        val amount = amountStr.toDoubleOrNull() ?: 0.0
-        if (amount <= 0) return
-        if (ownerUsername.isBlank()) return
+        when {
+            ownerUsername.isBlank() -> {
+                emitTip("请先登录")
+                return
+            }
+            selectedCategoryId.value == null -> {
+                emitTip("请选择分类")
+                return
+            }
+            amountStr.isBlank() -> {
+                emitTip("请输入金额")
+                return
+            }
+            else -> {
+                val amount = amountStr.toDoubleOrNull()
+                if (amount == null || amount <= 0) {
+                    emitTip("请输入有效金额")
+                    return
+                }
+            }
+        }
+        val categoryId = selectedCategoryId.value ?: return
+        val amount = amountStr.toDouble()
         val record = ExpenseRecord(
             ownerUsername = ownerUsername,
             categoryId = categoryId,
@@ -164,6 +187,12 @@ class AddViewModel(
                 emitEffect(AddUiEffect.ResetForm)
                 emitEffect(AddUiEffect.RequestCloudSync)
             }
+        }
+    }
+
+    private fun emitTip(message: String) {
+        viewModelScope.launch {
+            emitEffect(AddUiEffect.ShowTip(message))
         }
     }
 
@@ -215,13 +244,20 @@ class AddViewModel(
     }
 
     fun processReceiptImage(ocrText: String, uri: Uri) {
-        if (!SupabaseConfig.isConfigured()) return
-        if (ownerUsername.isBlank()) return
+        if (!SupabaseConfig.isConfigured()) {
+            viewModelScope.launch { finishReceiptAnalysis(failed = true) }
+            return
+        }
+        if (ownerUsername.isBlank()) {
+            viewModelScope.launch { finishReceiptAnalysis(failed = true) }
+            return
+        }
 
         viewModelScope.launch {
             actionsEnabled.value = false
             val log = ReceiptPhotoLog.start("拍照AI全流程")
             log.step("start", "uri=$uri")
+            var failed = false
             try {
                 coroutineScope {
                     val uploadDeferred = async(Dispatchers.IO) {
@@ -233,6 +269,7 @@ class AddViewModel(
                     if (ocrText.isBlank()) {
                         log.finish(false, "ocr_empty（未识别到文字）")
                         uploadDeferred.cancel()
+                        failed = true
                         return@coroutineScope
                     }
                     log.step("ocr_text_ready", "chars=${ocrText.length}")
@@ -249,6 +286,7 @@ class AddViewModel(
                         log.step("ai_parse_failed", aiResult.exceptionOrNull()?.message)
                         log.finish(false, "ai_parse_failed")
                         uploadDeferred.cancel()
+                        failed = true
                         return@coroutineScope
                     }
                     log.step(
@@ -260,6 +298,7 @@ class AddViewModel(
                     if (applyResult.category == null) {
                         log.finish(false, "no_category_matched hint=${parsed.categoryHint} id=${parsed.categoryLocalId}")
                         uploadDeferred.cancel()
+                        failed = true
                         return@coroutineScope
                     }
                     log.step("apply_ui", "category=${applyResult.category.name} id=${applyResult.category.id}")
@@ -277,10 +316,12 @@ class AddViewModel(
                     }.onFailure { e ->
                         log.finish(false, "cloud_insert_failed: ${e.message}")
                         uploadDeferred.cancel()
+                        failed = true
                         return@coroutineScope
                     }
 
                     log.finish(true, "入账完成(upload_async)")
+                    emitEffect(AddUiEffect.DismissLoading)
                     emitEffect(AddUiEffect.ShowAiSuccessDialog)
                     emitEffect(
                         AddUiEffect.FillForm(
@@ -301,9 +342,20 @@ class AddViewModel(
                 }
             } catch (e: Exception) {
                 log.finish(false, "exception: ${e.message}")
+                failed = true
             } finally {
                 actionsEnabled.value = true
+                if (failed) {
+                    finishReceiptAnalysis(failed = true)
+                }
             }
+        }
+    }
+
+    private suspend fun finishReceiptAnalysis(failed: Boolean) {
+        emitEffect(AddUiEffect.DismissLoading)
+        if (failed) {
+            emitEffect(AddUiEffect.ShowTip("未解析到账单内容"))
         }
     }
 
